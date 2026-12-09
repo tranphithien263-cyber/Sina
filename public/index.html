@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<title>Live Chest Scanner</title>
+<style>
+  * { box-sizing: border-box; }
+  body { font-family: system-ui, sans-serif; background:#0a0a0a; color:#eee; padding:20px; }
+  h2 { margin-top:0; }
+  .controls { display:flex; gap:12px; align-items:center; margin-bottom:16px; flex-wrap:wrap; }
+  input[type=text] { padding:10px; width:280px; background:#1a1a1a; border:1px solid #333; color:#eee; border-radius:6px; }
+  table { width:100%; border-collapse:collapse; }
+  th, td { padding:10px; text-align:left; border-bottom:1px solid #222; vertical-align:middle; }
+  th { color:#888; font-weight:500; font-size:13px; }
+  tr.chest { background:#102010; }
+  .badge { display:inline-block; padding:2px 8px; border-radius:4px; font-size:12px; }
+  .badge.chest { background:#166534; color:#4ade80; }
+  .badge.no { background:#222; color:#777; }
+  .btn-open {
+    display:inline-block; padding:8px 18px; background:#fe2c55;
+    color:#fff; text-decoration:none; border-radius:6px; font-weight:600;
+    font-size:13px; transition:background .15s;
+  }
+  .btn-open:hover { background:#e0204a; }
+  .muted { color:#666; font-size:13px; }
+</style>
+</head>
+<body>
+  <h2>Live Chest Scanner</h2>
+  <div class="controls">
+    <input type="text" id="search" placeholder="Tìm theo tiêu đề...">
+    <label><input type="checkbox" id="onlyChest"> Chỉ live có rương</label>
+    <span class="muted" id="count"></span>
+  </div>
+
+  <table>
+    <thead>
+      <tr>
+        <th>Rương</th><th>View</th><th>Tiêu đề</th>
+        <th>Xu</th><th>Slot</th><th>Mở live</th>
+      </tr>
+    </thead>
+    <tbody id="tbody"></tbody>
+  </table>
+
+<script>
+// ⚠️ SỬA DÒNG NÀY thành URL backend Render của bạn
+const API_BASE = 'https://YOUR-APP.onrender.com';
+
+let lastData = '';
+
+async function load() {
+  try {
+    const q = encodeURIComponent(document.getElementById('search').value);
+    const chest = document.getElementById('onlyChest').checked ? '1' : '0';
+    const res = await fetch(`${API_BASE}/api/lives?q=${q}&chest=${chest}`);
+    const rows = await res.json();
+
+    const sig = JSON.stringify(rows);
+    if (sig === lastData) return;
+    lastData = sig;
+
+    document.getElementById('count').textContent = `${rows.length} live`;
+    document.getElementById('tbody').innerHTML = rows.map(r => `
+      <tr class="${r.has_chest ? 'chest' : ''}">
+        <td><span class="badge ${r.has_chest ? 'chest' : 'no'}">${r.has_chest ? 'CÓ RƯƠNG' : '—'}</span></td>
+        <td>${(r.viewer_count || 0).toLocaleString('vi-VN')}</td>
+        <td>${escapeHtml(r.title || '')}</td>
+        <td>${r.chest_coins ? r.chest_coins.toLocaleString('vi-VN') : '—'}</td>
+        <td>${r.chest_slots || '—'}</td>
+        <td><a class="btn-open" href="${r.live_url}" target="_blank" rel="noopener">Mở live ↗</a></td>
+      </tr>
+    `).join('');
+  } catch (e) {
+    console.error('fetch fail:', e);
+  }
+}
+
+function escapeHtml(s) {
+  return s.replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+document.getElementById('search').addEventListener('input', load);
+document.getElementById('onlyChest').addEventListener('change', load);
+load();
+setInterval(load, 5000);
+</script>
+</body>
+</html>
